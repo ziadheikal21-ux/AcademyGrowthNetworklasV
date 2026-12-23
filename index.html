@@ -419,5 +419,61 @@ $('#bDemo').onclick=()=>{
 $('#bDemo').title='للتجربة فقط';
 render();
 </script>
-</body>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+  import {
+    getFirestore, doc, setDoc, onSnapshot, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCCYKV9nlWeux4Yvj4z6D_zoCMGPMbP7pc",
+    authDomain: "academy-growth-network.firebaseapp.com",
+    projectId: "academy-growth-network",
+    storageBucket: "academy-growth-network.firebasestorage.app",
+    messagingSenderId: "389925928476",
+    appId: "1:389925928476:web:90b5d80c86b2cac2abe9d9",
+    measurementId: "G-WYQY5X44JR"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const stateRef = doc(db, "academies", "main-branch");
+
+  let isApplyingRemote = false;
+  let saveTimer = null;
+
+  // دالة لإرسال البيانات إلى Firestore
+  window.syncStateToCloud = function(payload) {
+    if (isApplyingRemote) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      try {
+        await setDoc(stateRef, {
+          data: payload,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+      } catch (err) {
+        console.error("Firestore sync error:", err);
+      }
+    }, 300);
+  };
+
+  // الاستماع لأي تحديث قادم من جهاز آخر
+  onSnapshot(stateRef, (snap) => {
+    if (!snap.exists()) return;
+    const remote = snap.data()?.data;
+    if (!remote) return;
+
+    isApplyingRemote = true;
+    try {
+      // هنا يتم تحديث الصفحة بالبيانات القادمة من السحابة
+      if (typeof window.applyCloudState === "function") {
+        window.applyCloudState(remote);
+      }
+    } finally {
+      isApplyingRemote = false;
+    }
+  });
+</script></body>
+
 </html>
